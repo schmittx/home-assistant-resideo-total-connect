@@ -18,6 +18,18 @@ from .util import (
 )
 
 
+def location_device_info(location: TotalConnectLocation) -> dr.DeviceInfo:
+    """Return the device info of a location's security panel."""
+    device = location.devices[location.security_device_id]
+    return dr.DeviceInfo(
+        identifiers={generate_device_identifier(device.serial_number)},
+        manufacturer=get_location_device_manufacturer(location=location),
+        model=get_location_device_model(location=location),
+        name=get_location_device_name(location=location),
+        serial_number=device.serial_number,
+    )
+
+
 class TotalConnectEntity(CoordinatorEntity[TotalConnectDataUpdateCoordinator]):
     """Representation of a Total Connect entity."""
 
@@ -35,14 +47,8 @@ class TotalConnectLocationEntity(TotalConnectEntity):
         """Initialize the Total Connect location entity."""
         super().__init__(coordinator)
         self._location = location
-        self.device = device = location.devices[location.security_device_id]
-        self._attr_device_info = dr.DeviceInfo(
-            identifiers={generate_device_identifier(device.serial_number)},
-            manufacturer=get_location_device_manufacturer(location=location),
-            model=get_location_device_model(location=location),
-            name=get_location_device_name(location=location),
-            serial_number=device.serial_number,
-        )
+        self.device = location.devices[location.security_device_id]
+        self._attr_device_info = location_device_info(location)
 
 
 class TotalConnectZoneEntity(TotalConnectEntity):
@@ -58,10 +64,15 @@ class TotalConnectZoneEntity(TotalConnectEntity):
     ) -> None:
         """Initialize the Total Connect zone entity."""
         super().__init__(coordinator)
-        self._config_entry_id = config_entry.entry_id
         self._location_id = location.location_id
         self._zone = zone
         self._attr_unique_id = f"{location.location_id}_{zone.zoneid}_{key}"
+        # The zone platforms can be set up before the alarm panel has registered
+        # the location device, so get or create it here to link to it.
+        location_device = dr.async_get(coordinator.hass).async_get_or_create_from_info(
+            config_entry_id=config_entry.entry_id,
+            device_info=location_device_info(location),
+        )
         self._attr_device_info = dr.DeviceInfo(
             identifiers={
                 generate_device_identifier(
@@ -70,13 +81,7 @@ class TotalConnectZoneEntity(TotalConnectEntity):
             },
             manufacturer=get_zone_device_manufacturer(location=location, zone=zone),
             model=get_zone_device_model(location=location, zone=zone),
-            name=zone.description,
+            name=zone.description.title(),
             serial_number=zone.sensor_serial_number,
-            via_device_id=dr.async_get_device_id_by_identifier(
-                self.hass,
-                generate_device_identifier(
-                    location.devices[location.security_device_id].serial_number
-                ),
-                config_entry_id=self._config_entry_id,
-            ),
+            via_device_id=location_device.id,
         )
