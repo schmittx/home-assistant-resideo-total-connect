@@ -250,7 +250,6 @@ class TotalConnectAlarmControlPanelEntity(
         """Arm night synchronous."""
         ArmingHelper(self._partition).arm_stay_night()
 
-    @override
     async def async_alarm_arm_home_instant(self) -> None:
         """Send arm home instant command."""
         try:
@@ -273,7 +272,6 @@ class TotalConnectAlarmControlPanelEntity(
         """Arm home instant synchronous."""
         ArmingHelper(self._partition).arm_stay_instant()
 
-    @override
     async def async_alarm_arm_away_instant(self) -> None:
         """Send arm away instant command."""
         try:

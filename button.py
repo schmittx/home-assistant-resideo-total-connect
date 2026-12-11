@@ -23,7 +23,7 @@ _LOGGER = logging.getLogger(__name__)
 class TotalConnectButtonEntityDescription(ButtonEntityDescription):
     """Class to describe a Total Connect button entity."""
 
-    entity_category: str[EntityCategory] | None = EntityCategory.DIAGNOSTIC
+    entity_category: EntityCategory | None = EntityCategory.DIAGNOSTIC
     press_fn: Callable[[TotalConnectLocation], None]
 
 

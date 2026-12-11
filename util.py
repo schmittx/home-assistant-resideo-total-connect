@@ -4,9 +4,15 @@ from total_connect_client.location import TotalConnectLocation
 from total_connect_client.zone import TotalConnectZone
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
-from homeassistant.const import ATTR_MANUFACTURER, ATTR_MODEL
 
-from .const import ATTR_ZONES, DEFAULT_MANUFACTURER, DOMAIN, LOCATION_ZONE_DEVICE_INFO
+from .const import (
+    ATTR_MANUFACTURER,
+    ATTR_MODEL,
+    ATTR_ZONES,
+    DEFAULT_MANUFACTURER,
+    DOMAIN,
+    LOCATION_ZONE_DEVICE_INFO,
+)
 
 
 def generate_device_identifier(identifier: int | str) -> tuple[str, str]:

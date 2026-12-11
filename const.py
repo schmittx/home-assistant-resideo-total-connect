@@ -1,7 +1,7 @@
 """Constants used by the Resideo Total Connect integration."""
 
-from homeassistant.const import ATTR_MODEL
-
+ATTR_MANUFACTURER = "manufacturer"
+ATTR_MODEL = "model"
 ATTR_ZONES = "zones"
 AUTO_BYPASS = "auto_bypass_low_battery"
 CODE_REQUIRED = "code_required"
