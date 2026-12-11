@@ -1,15 +1,15 @@
 """Base class for Resideo Total Connect entities."""
-from __future__ import annotations
-
-from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from total_connect_client.location import TotalConnectLocation
 from total_connect_client.zone import TotalConnectZone
 
-from .const import DOMAIN
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
 from .coordinator import TotalConnectDataUpdateCoordinator
 from .util import (
+    generate_device_identifier,
     get_location_device_manufacturer,
     get_location_device_model,
     get_location_device_name,
@@ -36,8 +36,8 @@ class TotalConnectLocationEntity(TotalConnectEntity):
         super().__init__(coordinator)
         self._location = location
         self.device = device = location.devices[location.security_device_id]
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, device.serial_number)},
+        self._attr_device_info = dr.DeviceInfo(
+            identifiers={generate_device_identifier(device.serial_number)},
             manufacturer=get_location_device_manufacturer(location=location),
             model=get_location_device_model(location=location),
             name=get_location_device_name(location=location),
@@ -51,21 +51,32 @@ class TotalConnectZoneEntity(TotalConnectEntity):
     def __init__(
         self,
         coordinator: TotalConnectDataUpdateCoordinator,
+        config_entry: ConfigEntry,
         location: TotalConnectLocation,
         zone: TotalConnectZone,
         key: str,
     ) -> None:
         """Initialize the Total Connect zone entity."""
         super().__init__(coordinator)
+        self._config_entry_id = config_entry.entry_id
         self._location_id = location.location_id
         self._zone = zone
         self._attr_unique_id = f"{location.location_id}_{zone.zoneid}_{key}"
-        identifier = zone.sensor_serial_number or f"zone_{zone.zoneid}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, identifier)},
+        self._attr_device_info = dr.DeviceInfo(
+            identifiers={
+                generate_device_identifier(
+                    zone.sensor_serial_number or f"zone_{zone.zoneid}"
+                )
+            },
             manufacturer=get_zone_device_manufacturer(location=location, zone=zone),
             model=get_zone_device_model(location=location, zone=zone),
             name=zone.description,
             serial_number=zone.sensor_serial_number,
-            via_device=(DOMAIN, location.devices[location.security_device_id].serial_number),
+            via_device_id=dr.async_get_device_id_by_identifier(
+                self.hass,
+                generate_device_identifier(
+                    location.devices[location.security_device_id].serial_number
+                ),
+                config_entry_id=self._config_entry_id,
+            ),
         )

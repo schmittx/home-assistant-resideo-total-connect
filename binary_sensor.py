@@ -1,24 +1,23 @@
 """Support for Resideo Total Connect binary sensor entities."""
-from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
 import logging
+from typing import override
+
+from total_connect_client.location import TotalConnectLocation
+from total_connect_client.zone import TotalConnectZone
 
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from total_connect_client.location import TotalConnectLocation
-from total_connect_client.zone import TotalConnectZone
-
-from .coordinator import TotalConnectDataUpdateCoordinator
+from .coordinator import TotalConnectConfigEntry, TotalConnectDataUpdateCoordinator
 from .entity import TotalConnectLocationEntity, TotalConnectZoneEntity
 from .util import get_security_zone_device_class
 
@@ -30,11 +29,13 @@ ZONE = "zone"
 
 _LOGGER = logging.getLogger(__name__)
 
+
 @dataclass(frozen=True, kw_only=True)
 class TotalConnectBinarySensorEntityDescription(BinarySensorEntityDescription):
     """Class to describe a Total Connect binary sensor entity."""
 
     is_on_fn: Callable[[TotalConnectLocation], bool]
+
 
 BINARY_SENSORS: list[TotalConnectBinarySensorEntityDescription] = [
     TotalConnectBinarySensorEntityDescription(
@@ -76,12 +77,14 @@ BINARY_SENSORS: list[TotalConnectBinarySensorEntityDescription] = [
     ),
 ]
 
+
 @dataclass(frozen=True, kw_only=True)
 class TotalConnectZoneBinarySensorEntityDescription(BinarySensorEntityDescription):
     """Class to describe a Total Connect binary sensor entity."""
 
     device_class_fn: Callable[[TotalConnectZone], BinarySensorDeviceClass] | None = None
     is_on_fn: Callable[[TotalConnectZone], bool]
+
 
 ZONE_BINARY_SENSORS: list[TotalConnectZoneBinarySensorEntityDescription] = [
     TotalConnectZoneBinarySensorEntityDescription(
@@ -107,29 +110,40 @@ ZONE_BINARY_SENSORS: list[TotalConnectZoneBinarySensorEntityDescription] = [
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    config_entry: TotalConnectConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up a Total Connect binary sensor entity based on a config entry."""
-    coordinator = entry.runtime_data
-    entities: list[TotalConnectBinarySensorEntity | TotalConnectZoneBinarySensorEntity] = []
+    coordinator = config_entry.runtime_data
+    entities: list[
+        TotalConnectBinarySensorEntity | TotalConnectZoneBinarySensorEntity
+    ] = []
 
     for location in coordinator.client.locations.values():
-        for description in BINARY_SENSORS:
-            entities.append(
-                TotalConnectBinarySensorEntity(
-                    coordinator,
-                    location,
-                    description,
-                )
+        entities.extend(
+            TotalConnectBinarySensorEntity(
+                coordinator=coordinator,
+                location=location,
+                entity_description=description,
             )
+            for description in BINARY_SENSORS
+        )
         for zone in location.zones.values():
-            _LOGGER.debug(f"Found new zone\n- name: {zone.description}\n- location_id: {location.location_id}\n- partition_id: {zone.partition}\n- zone_id: {zone.zoneid}")
+            _LOGGER.debug(
+                "Found new zone\n- name: %s\n- location_id: %s\n- partition_id: %s\n- zone_id: %s",
+                zone.description,
+                location.location_id,
+                zone.partition,
+                zone.zoneid,
+            )
             entities.append(
                 TotalConnectZoneBinarySensorEntity(
-                    coordinator,
-                    location,
-                    zone,
-                    TotalConnectZoneBinarySensorEntityDescription(
+                    coordinator=coordinator,
+                    config_entry=config_entry,
+                    location=location,
+                    zone=zone,
+                    entity_description=TotalConnectZoneBinarySensorEntityDescription(
                         key=ZONE,
                         name=None,
                         device_class_fn=get_security_zone_device_class,
@@ -137,16 +151,18 @@ async def async_setup_entry(
                     ),
                 )
             )
-            if not zone.is_type_button():
-                for description in ZONE_BINARY_SENSORS:
-                    entities.append(
-                        TotalConnectZoneBinarySensorEntity(
-                            coordinator,
-                            location,
-                            zone,
-                            description,
-                        )
-                    )
+
+            entities.extend(
+                TotalConnectZoneBinarySensorEntity(
+                    coordinator=coordinator,
+                    config_entry=config_entry,
+                    location=location,
+                    zone=zone,
+                    entity_description=description,
+                )
+                for description in ZONE_BINARY_SENSORS
+                if not zone.is_type_button()
+            )
 
     async_add_entities(entities)
 
@@ -168,6 +184,7 @@ class TotalConnectBinarySensorEntity(TotalConnectLocationEntity, BinarySensorEnt
         self._attr_unique_id = f"{location.location_id}_{entity_description.key}"
 
     @property
+    @override
     def is_on(self) -> bool:
         """Return the state of the entity."""
         return self.entity_description.is_on_fn(self._location)
@@ -181,20 +198,25 @@ class TotalConnectZoneBinarySensorEntity(TotalConnectZoneEntity, BinarySensorEnt
     def __init__(
         self,
         coordinator: TotalConnectDataUpdateCoordinator,
+        config_entry: TotalConnectConfigEntry,
         location: TotalConnectLocation,
         zone: TotalConnectZone,
         entity_description: TotalConnectZoneBinarySensorEntityDescription,
     ) -> None:
         """Initialize the Total Connect binary sensor entity."""
-        super().__init__(coordinator, location, zone, entity_description.key)
+        super().__init__(
+            coordinator, config_entry, location, zone, entity_description.key
+        )
         self.entity_description = entity_description
 
     @property
+    @override
     def is_on(self) -> bool:
         """Return the state of the entity."""
         return self.entity_description.is_on_fn(self._zone)
 
     @property
+    @override
     def device_class(self) -> BinarySensorDeviceClass | None:
         """Return the class of this zone."""
         if self.entity_description.device_class_fn:

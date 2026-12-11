@@ -1,7 +1,11 @@
 """Support for Resideo Total Connect alarm control panel entities."""
-from __future__ import annotations
 
 import logging
+from typing import override
+
+from total_connect_client import ArmingHelper
+from total_connect_client.exceptions import BadResultCodeError, UsercodeInvalid
+from total_connect_client.location import TotalConnectLocation
 
 from homeassistant.components.alarm_control_panel import (
     AlarmControlPanelEntity,
@@ -9,18 +13,13 @@ from homeassistant.components.alarm_control_panel import (
     AlarmControlPanelState,
     CodeFormat,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_platform
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
-
-from total_connect_client import ArmingHelper
-from total_connect_client.exceptions import BadResultCodeError, UsercodeInvalid
-from total_connect_client.location import TotalConnectLocation
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import CODE_REQUIRED, DOMAIN
-from .coordinator import TotalConnectDataUpdateCoordinator
+from .coordinator import TotalConnectConfigEntry, TotalConnectDataUpdateCoordinator
 from .entity import TotalConnectLocationEntity
 from .util import get_location_device_name
 
@@ -31,23 +30,30 @@ _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    config_entry: TotalConnectConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up a Total Connect alarm control panel entity based on a config entry."""
-    coordinator = entry.runtime_data
-    code_required = entry.options.get(CODE_REQUIRED, False)
+    coordinator = config_entry.runtime_data
+    code_required = config_entry.options.get(CODE_REQUIRED, False)
     entities: list[TotalConnectAlarmControlPanelEntity] = []
 
     for location in coordinator.client.locations.values():
         for partition_id in location.partitions:
-            _LOGGER.debug(f"Found new device\n- name: {get_location_device_name(location)}\n- location_id: {location.location_id}\n- partition_id: {partition_id}")
+            _LOGGER.debug(
+                "Found new device\n- name: %s\n- location_id: %s\n- partition_id: %s",
+                get_location_device_name(location),
+                location.location_id,
+                partition_id,
+            )
 
             entities.append(
                 TotalConnectAlarmControlPanelEntity(
-                    coordinator,
-                    location,
-                    partition_id,
-                    code_required,
+                    coordinator=coordinator,
+                    location=location,
+                    partition_id=partition_id,
+                    require_code=code_required,
                 )
             )
 
@@ -69,7 +75,9 @@ async def async_setup_entry(
     )
 
 
-class TotalConnectAlarmControlPanelEntity(TotalConnectLocationEntity, AlarmControlPanelEntity):
+class TotalConnectAlarmControlPanelEntity(
+    TotalConnectLocationEntity, AlarmControlPanelEntity
+):
     """Representation of a Total Connect alarm control panel entity."""
 
     _attr_supported_features = (
@@ -108,12 +116,13 @@ class TotalConnectAlarmControlPanelEntity(TotalConnectLocationEntity, AlarmContr
             self._attr_code_format = CodeFormat.NUMBER
 
     @property
+    @override
     def alarm_state(self) -> AlarmControlPanelState | None:
         """Return the state of the device."""
         # State attributes can be removed in 2025.3
         attr = {
             "triggered_source": None,
-#            "triggered_zone": None,
+            #            "triggered_zone": None,
         }
 
         state: AlarmControlPanelState | None = None
@@ -145,6 +154,7 @@ class TotalConnectAlarmControlPanelEntity(TotalConnectLocationEntity, AlarmContr
 
         return state
 
+    @override
     async def async_alarm_disarm(self, code: str | None = None) -> None:
         """Send disarm command."""
         self._check_usercode(code)
@@ -168,6 +178,7 @@ class TotalConnectAlarmControlPanelEntity(TotalConnectLocationEntity, AlarmContr
         """Disarm synchronous."""
         ArmingHelper(self._partition).disarm()
 
+    @override
     async def async_alarm_arm_home(self, code: str | None = None) -> None:
         """Send arm home command."""
         self._check_usercode(code)
@@ -191,6 +202,7 @@ class TotalConnectAlarmControlPanelEntity(TotalConnectLocationEntity, AlarmContr
         """Arm home synchronous."""
         ArmingHelper(self._partition).arm_stay()
 
+    @override
     async def async_alarm_arm_away(self, code: str | None = None) -> None:
         """Send arm away command."""
         self._check_usercode(code)
@@ -214,6 +226,7 @@ class TotalConnectAlarmControlPanelEntity(TotalConnectLocationEntity, AlarmContr
         """Arm away synchronous."""
         ArmingHelper(self._partition).arm_away()
 
+    @override
     async def async_alarm_arm_night(self, code: str | None = None) -> None:
         """Send arm night command."""
         self._check_usercode(code)
@@ -237,6 +250,7 @@ class TotalConnectAlarmControlPanelEntity(TotalConnectLocationEntity, AlarmContr
         """Arm night synchronous."""
         ArmingHelper(self._partition).arm_stay_night()
 
+    @override
     async def async_alarm_arm_home_instant(self) -> None:
         """Send arm home instant command."""
         try:
@@ -259,6 +273,7 @@ class TotalConnectAlarmControlPanelEntity(TotalConnectLocationEntity, AlarmContr
         """Arm home instant synchronous."""
         ArmingHelper(self._partition).arm_stay_instant()
 
+    @override
     async def async_alarm_arm_away_instant(self) -> None:
         """Send arm away instant command."""
         try:

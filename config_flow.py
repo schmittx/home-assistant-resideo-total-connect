@@ -1,12 +1,11 @@
 """Adds config flow for Resideo Total Connect integration."""
-from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, override
 
+import probatio
 from total_connect_client.client import TotalConnectClient
 from total_connect_client.exceptions import AuthenticationError
-import voluptuous as vol
 
 from homeassistant.config_entries import (
     ConfigEntry,
@@ -16,11 +15,25 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_LOCATION, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import callback
+from homeassistant.helpers.selector import (
+    BooleanSelector,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 from homeassistant.helpers.typing import VolDictType
 
 from .const import AUTO_BYPASS, CODE_REQUIRED, CONF_USERCODES, DOMAIN
 
-PASSWORD_DATA_SCHEMA = vol.Schema({vol.Required(CONF_PASSWORD): str})
+PASSWORD_DATA_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(CONF_PASSWORD): TextSelector(
+            TextSelectorConfig(
+                type=TextSelectorType.PASSWORD,
+            )
+        )
+    }
+)
 
 
 class TotalConnectConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -36,6 +49,7 @@ class TotalConnectConfigFlow(ConfigFlow, domain=DOMAIN):
         self.password: str | None = None
         self.usercodes: dict[int, str | None] = {}
 
+    @override
     async def async_step_user(
         self, user_input: dict[str, str] | None = None
     ) -> ConfigFlowResult:
@@ -63,8 +77,19 @@ class TotalConnectConfigFlow(ConfigFlow, domain=DOMAIN):
                 self.client = client
                 return await self.async_step_locations()
 
-        data_schema = vol.Schema(
-            {vol.Required(CONF_USERNAME): str, vol.Required(CONF_PASSWORD): str}
+        data_schema = probatio.Schema(
+            {
+                probatio.Required(CONF_USERNAME): TextSelector(
+                    TextSelectorConfig(
+                        type=TextSelectorType.EMAIL,
+                    )
+                ),
+                probatio.Required(CONF_PASSWORD): TextSelector(
+                    TextSelectorConfig(
+                        type=TextSelectorType.PASSWORD,
+                    )
+                ),
+            }
         )
 
         return self.async_show_form(
@@ -104,35 +129,28 @@ class TotalConnectConfigFlow(ConfigFlow, domain=DOMAIN):
                     },
                 )
         else:
-            # Force the loading of locations using I/O
-            number_locations = await self.hass.async_add_executor_job(
-                self.client.get_number_locations,
-            )
-            if number_locations < 1:
+            if self.client.get_number_locations() < 1:
                 return self.async_abort(reason="no_locations")
             for location_id in self.client.locations:
                 self.usercodes[location_id] = None
 
         # show the next location that needs a usercode
         location_codes: VolDictType = {}
-        location_for_user = ""
+        location_name = ""
         for location_id in self.usercodes:
             if self.usercodes[location_id] is None:
-                location_for_user = str(location_id)
-                location_codes[
-                    vol.Required(
-                        CONF_USERCODES,
-                        default="0000",
-                    )
-                ] = str
+                location_codes[probatio.Required(CONF_USERCODES)] = TextSelector(
+                    TextSelectorConfig(type=TextSelectorType.NUMBER)
+                )
+                location_name = self.client.locations[location_id].location_name
                 break
 
-        data_schema = vol.Schema(location_codes)
+        data_schema = probatio.Schema(location_codes)
         return self.async_show_form(
             step_id="locations",
             data_schema=data_schema,
             errors=errors,
-            description_placeholders={"location_id": location_for_user},
+            description_placeholders={"location_name": location_name},
         )
 
     async def async_step_reauth(
@@ -188,6 +206,7 @@ class TotalConnectConfigFlow(ConfigFlow, domain=DOMAIN):
 
     @staticmethod
     @callback
+    @override
     def async_get_options_flow(
         config_entry: ConfigEntry,
     ) -> TotalConnectOptionsFlowHandler:
@@ -207,16 +226,16 @@ class TotalConnectOptionsFlowHandler(OptionsFlow):
 
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema(
+            data_schema=probatio.Schema(
                 {
-                    vol.Required(
+                    probatio.Required(
                         AUTO_BYPASS,
                         default=self.config_entry.options.get(AUTO_BYPASS, False),
-                    ): bool,
-                    vol.Required(
+                    ): BooleanSelector(),
+                    probatio.Required(
                         CODE_REQUIRED,
                         default=self.config_entry.options.get(CODE_REQUIRED, False),
-                    ): bool,
+                    ): BooleanSelector(),
                 }
             ),
         )

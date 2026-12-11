@@ -5,8 +5,8 @@
         "title": "Total Connect 2.0 Account Credentials",
         "description": "It is highly recommended to use a 'standard' Total Connect user account with Home Assistant. The account should not have full administrative privileges.",
         "data": {
-          "username": "[%key:common::config_flow::data::username%]",
-          "password": "[%key:common::config_flow::data::password%]"
+          "username": "Username",
+          "password": "Password"
         },
         "data_description": {
           "username": "The Total Connect username",
@@ -15,7 +15,7 @@
       },
       "locations": {
         "title": "User Code",
-        "description": "Enter the user code for {username} at {location_name}",
+        "description": "Enter the usercode for this user at location: {location_name}",
         "data": {
           "usercodes": "Usercode"
         },
@@ -24,22 +24,22 @@
         }
       },
       "reauth_confirm": {
-        "title": "[%key:common::config_flow::title::reauth%]",
+        "title": "Re-authenticate Account",
         "description": "Total Connect needs to re-authenticate your account",
         "data": {
-          "password": "[%key:common::config_flow::data::password%]"
+          "password": "Password"
         },
         "data_description": {
-          "password": "[%key:component::totalconnect::config::step::user::data_description::password%]"
+          "password": "Password"
         }      }
     },
     "error": {
-      "invalid_auth": "[%key:common::config_flow::error::invalid_auth%]",
+      "invalid_auth": "Invalid authentication credentials",
       "usercode": "User code not valid for this user at this location"
     },
     "abort": {
-      "already_configured": "[%key:common::config_flow::abort::already_configured_account%]",
-      "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]",
+      "already_configured": "The desired account is already configured",
+      "reauth_successful": "Re-authentication was successful, the account has been updated",
       "no_locations": "No locations are available for this user, check Total Connect settings"
     }
   },

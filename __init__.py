@@ -1,30 +1,26 @@
 """The Resideo Total Connect integration."""
-from __future__ import annotations
-
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed
 
 from total_connect_client.client import TotalConnectClient
 from total_connect_client.exceptions import AuthenticationError
 
+from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
+
 from .const import AUTO_BYPASS, CONF_USERCODES
-from .coordinator import TotalConnectDataUpdateCoordinator
+from .coordinator import TotalConnectConfigEntry, TotalConnectDataUpdateCoordinator
 
 PLATFORMS = [Platform.ALARM_CONTROL_PANEL, Platform.BINARY_SENSOR, Platform.BUTTON]
 
-type TotalConnectConfigEntry = ConfigEntry[TotalConnectDataUpdateCoordinator]
-
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: TotalConnectConfigEntry
+    hass: HomeAssistant, config_entry: TotalConnectConfigEntry
 ) -> bool:
     """Set up upon config entry in user interface."""
-    conf = entry.data
+    conf = config_entry.data
     username = conf[CONF_USERNAME]
     password = conf[CONF_PASSWORD]
-    bypass = entry.options.get(AUTO_BYPASS, False)
+    bypass = config_entry.options.get(AUTO_BYPASS, False)
 
     if CONF_USERCODES not in conf:
         # should only happen for those who used UI before we added usercodes
@@ -42,27 +38,29 @@ async def async_setup_entry(
             "Total Connect authentication failed during setup"
         ) from exception
 
-    coordinator = TotalConnectDataUpdateCoordinator(hass, client)
+    coordinator = TotalConnectDataUpdateCoordinator(hass, config_entry, client)
     await coordinator.async_config_entry_first_refresh()
 
-    entry.runtime_data = coordinator
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    config_entry.runtime_data = coordinator
+    await hass.config_entries.async_forward_entry_setups(config_entry, PLATFORMS)
 
-    entry.async_on_unload(entry.add_update_listener(update_listener))
+    config_entry.async_on_unload(config_entry.add_update_listener(update_listener))
 
     return True
 
 
 async def async_unload_entry(
-    hass: HomeAssistant, entry: TotalConnectConfigEntry
+    hass: HomeAssistant, config_entry: TotalConnectConfigEntry
 ) -> bool:
     """Unload a config entry."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    return await hass.config_entries.async_unload_platforms(config_entry, PLATFORMS)
 
 
-async def update_listener(hass: HomeAssistant, entry: TotalConnectConfigEntry) -> None:
+async def update_listener(
+    hass: HomeAssistant, config_entry: TotalConnectConfigEntry
+) -> None:
     """Update listener."""
-    bypass = entry.options.get(AUTO_BYPASS, False)
-    client = entry.runtime_data.client
+    bypass = config_entry.options.get(AUTO_BYPASS, False)
+    client = config_entry.runtime_data.client
     for location_id in client.locations:
         client.locations[location_id].auto_bypass_low_battery = bypass
