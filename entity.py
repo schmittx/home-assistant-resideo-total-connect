@@ -3,11 +3,10 @@
 from total_connect_client.location import TotalConnectLocation
 from total_connect_client.zone import TotalConnectZone
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .coordinator import TotalConnectDataUpdateCoordinator
+from .coordinator import TotalConnectConfigEntry, TotalConnectDataUpdateCoordinator
 from .util import (
     generate_device_identifier,
     get_location_device_manufacturer,
@@ -57,7 +56,7 @@ class TotalConnectZoneEntity(TotalConnectEntity):
     def __init__(
         self,
         coordinator: TotalConnectDataUpdateCoordinator,
-        config_entry: ConfigEntry,
+        config_entry: TotalConnectConfigEntry,
         location: TotalConnectLocation,
         zone: TotalConnectZone,
         key: str,

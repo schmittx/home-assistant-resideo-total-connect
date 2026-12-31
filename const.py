@@ -6,7 +6,6 @@ ATTR_ZONES = "zones"
 AUTO_BYPASS = "auto_bypass_low_battery"
 CODE_REQUIRED = "code_required"
 CONF_USERCODES = "usercodes"
-DATA_COORDINATOR: str = "coordinator"
 DEFAULT_MANUFACTURER = "Resideo"
 DOMAIN = "resideo_total_connect"
 

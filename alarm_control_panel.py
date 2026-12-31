@@ -15,16 +15,12 @@ from homeassistant.components.alarm_control_panel import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import CODE_REQUIRED, DOMAIN
 from .coordinator import TotalConnectConfigEntry, TotalConnectDataUpdateCoordinator
 from .entity import TotalConnectLocationEntity
 from .util import get_location_device_name
-
-SERVICE_ALARM_ARM_AWAY_INSTANT = "arm_away_instant"
-SERVICE_ALARM_ARM_HOME_INSTANT = "arm_home_instant"
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -58,21 +54,6 @@ async def async_setup_entry(
             )
 
     async_add_entities(entities)
-
-    # Set up services
-    platform = entity_platform.async_get_current_platform()
-
-    platform.async_register_entity_service(
-        SERVICE_ALARM_ARM_AWAY_INSTANT,
-        None,
-        "async_alarm_arm_away_instant",
-    )
-
-    platform.async_register_entity_service(
-        SERVICE_ALARM_ARM_HOME_INSTANT,
-        None,
-        "async_alarm_arm_home_instant",
-    )
 
 
 class TotalConnectAlarmControlPanelEntity(
@@ -119,11 +100,7 @@ class TotalConnectAlarmControlPanelEntity(
     @override
     def alarm_state(self) -> AlarmControlPanelState | None:
         """Return the state of the device."""
-        # State attributes can be removed in 2025.3
-        attr = {
-            "triggered_source": None,
-            #            "triggered_zone": None,
-        }
+        attr: dict[str, str | None] = {"triggered_source": None}
 
         state: AlarmControlPanelState | None = None
         if self._partition.arming_state.is_disarmed():

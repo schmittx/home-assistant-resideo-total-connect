@@ -1,9 +1,12 @@
 {
   "domain": "resideo_total_connect",
   "name": "Resideo Total Connect",
+  "categories": ["security_safety.alarm_systems"],
   "codeowners": ["@schmittx"],
   "config_flow": true,
+  "connectivity": ["cloud"],
   "documentation": "https://github.com/schmittx/home-assistant-resideo-total-connect",
+  "integration_type": "hub",
   "iot_class": "cloud_polling",
   "loggers": ["total_connect_client"],
   "requirements": ["total-connect-client==2026.12"],

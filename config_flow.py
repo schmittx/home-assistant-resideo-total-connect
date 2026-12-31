@@ -7,12 +7,7 @@ import probatio
 from total_connect_client.client import TotalConnectClient
 from total_connect_client.exceptions import AuthenticationError
 
-from homeassistant.config_entries import (
-    ConfigEntry,
-    ConfigFlow,
-    ConfigFlowResult,
-    OptionsFlow,
-)
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_LOCATION, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
@@ -24,10 +19,11 @@ from homeassistant.helpers.selector import (
 from homeassistant.helpers.typing import VolDictType
 
 from .const import AUTO_BYPASS, CODE_REQUIRED, CONF_USERCODES, DOMAIN
+from .coordinator import TotalConnectConfigEntry
 
 PASSWORD_DATA_SCHEMA = probatio.Schema(
     {
-        probatio.Required(CONF_PASSWORD): TextSelector(
+        probatio.Required(probatio.Secret(CONF_PASSWORD)): TextSelector(
             TextSelectorConfig(
                 type=TextSelectorType.PASSWORD,
             )
@@ -84,7 +80,7 @@ class TotalConnectConfigFlow(ConfigFlow, domain=DOMAIN):
                         type=TextSelectorType.EMAIL,
                     )
                 ),
-                probatio.Required(CONF_PASSWORD): TextSelector(
+                probatio.Required(probatio.Secret(CONF_PASSWORD)): TextSelector(
                     TextSelectorConfig(
                         type=TextSelectorType.PASSWORD,
                     )
@@ -209,7 +205,7 @@ class TotalConnectConfigFlow(ConfigFlow, domain=DOMAIN):
     @callback
     @override
     def async_get_options_flow(
-        config_entry: ConfigEntry,
+        config_entry: TotalConnectConfigEntry,
     ) -> TotalConnectOptionsFlowHandler:
         """Get options flow."""
         return TotalConnectOptionsFlowHandler()
